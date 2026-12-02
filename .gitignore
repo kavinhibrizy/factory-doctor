@@ -1,0 +1,16 @@
+# Large competition datasets & submissions
+*.npy
+train_machines.csv
+test_machines.csv
+sample_submission.csv
+submission.csv
+
+# Jupyter & Python caches
+.ipynb_checkpoints/
+__pycache__/
+*.py[cod]
+.venv/
+
+# OS files
+.DS_Store
+Thumbs.db

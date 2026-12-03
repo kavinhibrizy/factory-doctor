@@ -1,0 +1,12 @@
+fold 0: synth F1=0.9688  base=0.9702  (69s)
+fold 1: synth F1=0.9690  base=0.9684  (139s)
+fold 2: synth F1=0.9713  base=0.9731  (209s)
+fold 3: synth F1=0.9691  base=0.9700  (283s)
+fold 4: synth F1=0.9695  base=0.9733  (355s)
+[synth_imb_w0.5] OOF F1=0.96952 err=660  (LGB base 0.97102 / 625)
+['bearing_fault' 'healthy' 'imbalance' 'looseness' 'misalignment']
+[[3518  134    1   22    0]
+ [  23 5602  177    0   19]
+ [   0  129 3797    0   19]
+ [  15   12    0 2953   26]
+ [   0   48   21   14 3470]]

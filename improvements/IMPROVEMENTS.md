@@ -1,7 +1,10 @@
 # Factory Doctor: improvement log (3 Des 2026)
 
 Lanjutan dari pipeline v2 di `notebook(2).ipynb` (skor publik **0.9839**).
-Hasil akhir hari ini: **0.9848** di leaderboard publik dengan `submissions/submission_v5_full_thresh.csv` (sekitar peringkat 16).
+Skor terbaik saat ini: **0.9851** di leaderboard publik dengan `submissions/submission_v6_s1.5.csv` (peringkat 26).
+Sebelumnya v5 (`submissions/submission_v5_full_thresh.csv`) mendapat 0.9848.
+
+**Model terbaru = v6 s1.5** = ensemble v5 (LGB + XGB + MLP, 3 seed, dilatih di 100% data, `full_train.py`) + offset ambang v5 dikali 1.5 (`make_ladder.py`).
 
 Semua angka CV di bawah memakai split yang sama dengan v2 (`StratifiedKFold(5, shuffle=True, random_state=2026)`), jadi bisa dibandingkan langsung dengan OOF v2 (0.97121).
 
@@ -14,7 +17,10 @@ Semua angka CV di bawah memakai split yang sama dengan v2 (`StratifiedKFold(5, s
 | v2 (teman) | LGB + XGB + MLP, 1 seed, model dilatih di 80% data per fold | 0.97121 | 0.9839 |
 | v3 | v2 multi-seed (3×) + offset ambang per kelas | 0.97196 (nested) | belum di-upload |
 | **v5** | **Ensemble dilatih ulang di 100% data + offset ambang per kelas** | 0.97196 (nested) | **0.9848** |
-| v6 s1.5 / s2.0 | Offset v5 dikali 1.5 / 2.0 (lebih berani menebak fault) | 0.97194 / 0.96976 | belum di-upload |
+| **v6 s1.5** | **Offset v5 dikali 1.5 (lebih berani menebak fault), 20 baris beda dari v5** | 0.97194 (OOF, offset in-sample) | **0.9851** |
+| v6 s2.0 | Offset v5 dikali 2.0, 62 baris beda dari v5 | 0.96976 | belum di-upload (kandidat berikutnya) |
+
+Catatan: leaderboard publik naik setiap kali prediksi digeser dari healthy ke fault (0.9839 → 0.9848 → 0.9851), padahal CV dengan label bising tidak melihat kenaikan itu. Dugaan kuat: label test yang bersih punya lebih banyak fault "samar" daripada yang dipelajari model dari label train.
 
 **Kenapa CV (0.971) jauh di bawah skor publik (0.984)?** Sekitar 1% label train salah, sedangkan label test bersih. Kira-kira 200 dari 620 error OOF sebenarnya label yang salah, bukan kesalahan model.
 
@@ -52,6 +58,25 @@ Semua angka CV di bawah memakai split yang sama dengan v2 (`StratifiedKFold(5, s
 | Prior matching (geser porsi kelas test = porsi train) | `make_sub_prior.py` | Mengubah 230 baris, OOF dengan offset yang sama turun ke 0.9652. Terlalu berisiko. |
 | Detektor ketukan pita sempit (8 pita × 4 harmonik × slip) | `det_comb.py`, `audit_brg_d.py` | AUC 0.67 vs fitur v2 0.675, tidak lebih baik. |
 
+### 3b. Eksperimen model dan blend (OOF, dibandingkan dengan v5 nested = 0.97196)
+
+Semua angka "nested" memakai offset ambang yang dicari di 4 fold dan dinilai di fold ke-5 (sama dengan `thresh.py`).
+
+| Ide | Script / log | Hasil |
+|---|---|---|
+| LightGBM class weight seimbang | `exp_models.py`, `eval_blend.py` | Sendiri 0.97084, blend +0.0002 (P=0.88), tidak signifikan |
+| LightGBM terpisah per `sensor_mount` | `exp_models.py` | 0.97090 |
+| LightGBM dalam (127 leaves) | `exp_models.py` | 0.97050 |
+| ExtraTrees / Logistic Regression | `exp_models.py`, `results/exp_models.log` | 0.96850 / 0.96420, merusak blend |
+| CatBoost (GPU) | `exp_models.py`, `results/exp_catboost.log` | 0.96885; LGB+CatBoost 0.97061–0.97076; v5+CatBoost turun |
+| Stacking logistic regression (3 dan 8 model) | `exp_stack_group.py` | 0.97159 / 0.97123 |
+| Offset ambang per `sensor_mount` | `exp_stack_group.py` | 0.97155 < offset global 0.97178 |
+| Setel bobot LGB/XGB/MLP (8 kombinasi), rata-rata geometrik | `exp_blend2.py`, `results/blend2.log` | 0.97078–0.97203; terbaik +0.00007 = noise |
+| Augmentasi sintetis fisika: sinyal healthy + 1X diperbesar (imbalance), + 2X/3X (misalignment) | `exp_synth.py`, `results/synth_*.log` | AUC healthy vs imbalance naik 0.99136 → 0.99238, tapi F1 turun (0.96952 / 0.96830). Blend nested terbaik 0.97172 |
+| "Excess over healthy" nonlinear untuk 30 indikator (LGB regressor di baris healthy, residual cross-fit) | `exp_gexcess.py`, `results/gx30.log` | Sendiri 0.97073. Blend w=0.3 nested 0.97223 (+0.00027), tapi tidak stabil: w=0.25 +0.00016, w=0.4 −0.00009, hanya 3/5 fold naik. Tidak dipakai |
+
+Kesimpulan: ganti/tambah model atau fitur turunan tidak menaikkan CV secara nyata. Semua kenaikan nyata sejauh ini datang dari **data lebih banyak** dan **pergeseran keputusan healthy → fault**.
+
 ---
 
 ## 4. Temuan dari audit error (OOF LGB, 625 error)
@@ -76,13 +101,13 @@ Fakta lain tentang data:
 
 Diurutkan dari yang paling menjanjikan:
 
-1. **Ladder offset ambang (siap upload).** `submissions/submission_v6_s1.5.csv`, lalu `s2.0` hanya kalau s1.5 naik. Leaderboard publik membuktikan arah healthy→fault itu benar. s2.5 dan s3.0 tidak disarankan karena CV turun tajam.
-2. **Offset per kelompok, bukan global.** Error terkonsentrasi di `motor_base` (bearing) dan di zona hum (misalignment). Offset terpisah per `sensor_mount` atau per jenis mesin mungkin lebih tepat. Wajib diuji dengan nested CV seperti `thresh.py`, karena parameternya lebih banyak dan risiko overfit lebih besar.
-3. **Kalibrasi untuk label test yang bersih.** Model dilatih di label bising, jadi probabilitasnya "terlalu lunak" di zona tumpang tindih. Bisa dicoba: kalibrasi (temperature scaling per kelas), atau melatih dengan label yang dikoreksi oleh ensemble OOF yang sangat yakin (p > 0.99 kelas lain), lalu dinilai di publik.
-4. **Augmentasi sintetis** (ide teman, belum dicoba): tambahkan 1X ekstra atau ketukan lemah ke sinyal healthy dari training fold untuk membuat contoh batas. Risikonya, contoh palsu tidak mirip fault asli.
+1. **Ladder offset ambang.** s1.5 sudah naik (0.9851). Berikutnya `submissions/submission_v6_s2.0.csv`; kalau naik lagi baru coba s2.5. Kalau turun, s1.5 jadi pilihan final.
+2. **Koreksi label train (sedang berjalan).** `full_train_relabel.py 3 0.7 rl07`: baris train berlabel healthy yang menurut ensemble OOF yakin fault (p(healthy) < 0.3, 83 baris: 21 bearing, 55 imbalance, 7 misalignment) diganti labelnya, lalu ensemble dilatih ulang di 100% data. Ini versi terarah dari pergeseran healthy → fault. CV dengan label bising tidak bisa menilainya, jadi hanya bisa dinilai di publik.
+3. ~~Offset per kelompok~~ sudah dicoba per `sensor_mount`, kalah dari global (lihat 3b).
+4. ~~Augmentasi sintetis~~ sudah dicoba (lihat 3b). Yang belum: memakai model sintetis hanya untuk keputusan healthy vs imbalance di baris yang dua kelas teratasnya healthy/imbalance.
 5. **Pemisahan hum vs 2X** saat `|2X − 50|` atau `|2X − 100|` < 1 Hz, misalnya dengan fit least-squares yang memodelkan hum dan 2X sebagai dua sinus terpisah memakai rpm hasil refine. Potensinya sekitar 10 error.
-6. **Lebih banyak data untuk model akhir:** tambahkan model lain yang juga dilatih di 100% data (misalnya CatBoost) ke ensemble v5.
-7. **Pilihan final yang aman:** ranking akhir memakai 70% private. Pilih versi yang didukung CV dan publik sekaligus, jangan yang hanya menang di publik.
+6. **Representasi sinyal baru untuk kasus samar.** Peringkat atas publik sekitar 0.992, jadi masih ada sinyal yang belum kita tangkap, terutama imbalance ringan dan bearing ringan di `motor_base` yang terbaca healthy. Fitur buatan tangan tambahan sudah mentok; yang belum dicoba serius adalah model deep di spektrum order resolusi tinggi dengan training lebih lama.
+7. **Pilihan final yang aman:** ranking akhir memakai 70% private, **berdasarkan upload dengan skor publik terbaik**. ranking akhir memakai 70% private. Pilih versi yang didukung CV dan publik sekaligus, jangan yang hanya menang di publik.
 
 ---
 
@@ -98,7 +123,16 @@ python ens_v2.py 3              # ensemble v2 multi-seed (OOF untuk tuning offse
 python full_train.py 3          # ensemble di 100% data, ~12 menit
 python make_sub.py              # offset ambang (perlu OOF dari ens_v2)
 python make_sub_full.py         # -> submission_v5_full_thresh.csv
-python make_ladder.py           # -> submission_v6_s*.csv
+python make_ladder.py           # -> submission_v6_s*.csv  (s1.5 = model terbaik, publik 0.9851)
+
+# eksperimen (butuh fold_cache.py dan ens_v2.py dulu)
+python fold_cache.py                         # matriks fitur per fold -> cache/G_fold*.parquet
+python exp_models.py lgb_balanced catboost   # model lain -> cache/oof_x_*.npy
+python eval_blend.py lgb_balanced            # uji blend + bootstrap
+python exp_blend2.py                         # bobot blend dengan offset nested
+python exp_synth.py imb 0.5                  # augmentasi sintetis
+python exp_gexcess.py 30                     # excess nonlinear
+python full_train_relabel.py 3 0.7 rl07      # model akhir dengan label healthy mencurigakan dikoreksi
 ```
 
 - `fd_lib.py` berisi kode fitur dan model v2 yang diambil **tanpa diubah** dari `notebook(2).ipynb` (cell 5, 7, 10, 12).

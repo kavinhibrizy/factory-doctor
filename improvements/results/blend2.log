@@ -1,0 +1,22 @@
+v5 (mean lgb/xgb/mlp)              nested F1=0.97196  raw argmax=0.97101
+geo-mean lgb/xgb/mlp               nested F1=0.97189  raw argmax=0.97101
+w lgb0.5/xgb0.25/mlp0.25           nested F1=0.97180  raw argmax=0.97097
+w lgb0.25/xgb0.5/mlp0.25           nested F1=0.97203  raw argmax=0.97101
+w lgb0.25/xgb0.25/mlp0.5           nested F1=0.97169  raw argmax=0.97097
+w lgb0.4/xgb0.2/mlp0.4             nested F1=0.97170  raw argmax=0.97098
+w lgb0.2/xgb0.4/mlp0.4             nested F1=0.97157  raw argmax=0.97101
+w lgb0.4/xgb0.4/mlp0.2             nested F1=0.97150  raw argmax=0.97093
+w lgb0.5/xgb0/mlp0.5               nested F1=0.97078  raw argmax=0.97084
+w lgb0/xgb0.5/mlp0.5               nested F1=0.97143  raw argmax=0.97066
+v5 + 0.15 lgb_balanced             nested F1=0.97138  raw argmax=0.97124
+v5 + 0.3 lgb_balanced              nested F1=0.97170  raw argmax=0.97126
+v5 + 0.15 lgb_deep                 nested F1=0.97156  raw argmax=0.97109
+v5 + 0.3 lgb_deep                  nested F1=0.97163  raw argmax=0.97094
+v5 + 0.15 catboost                 nested F1=0.97169  raw argmax=0.97096
+v5 + 0.3 catboost                  nested F1=0.97127  raw argmax=0.97075
+v5 + 0.15 synth_imb_w0.5           nested F1=0.97178  raw argmax=0.97089
+v5 + 0.3 synth_imb_w0.5            nested F1=0.97172  raw argmax=0.97094
+v5 + 0.15 synth_both_w0.5          nested F1=0.97152  raw argmax=0.97137
+v5 + 0.3 synth_both_w0.5           nested F1=0.97123  raw argmax=0.97128
+v5 + 0.15 nr_soft                  nested F1=0.97172  raw argmax=0.97099
+v5 + 0.3 nr_soft                   nested F1=0.97166  raw argmax=0.97108

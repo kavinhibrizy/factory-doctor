@@ -1,0 +1,68 @@
+fold 0: inner done 45s | suspects p<.05: 320
+   base    dropped=   0  F1=0.9702  71s
+   drop02  dropped= 285  F1=0.9683  93s
+   drop05  dropped= 320  F1=0.9690  116s
+   drop10  dropped= 356  F1=0.9687  141s
+   drop20  dropped= 394  F1=0.9689  173s
+   soft    dropped=   0  F1=0.9688  208s
+fold 1: inner done 296s | suspects p<.05: 320
+   base    dropped=   0  F1=0.9684  340s
+   drop02  dropped= 278  F1=0.9689  370s
+   drop05  dropped= 320  F1=0.9686  398s
+   drop10  dropped= 355  F1=0.9683  428s
+   drop20  dropped= 406  F1=0.9672  457s
+   soft    dropped=   0  F1=0.9675  483s
+fold 2: inner done 562s | suspects p<.05: 325
+   base    dropped=   0  F1=0.9731  595s
+   drop02  dropped= 289  F1=0.9725  617s
+   drop05  dropped= 325  F1=0.9716  639s
+   drop10  dropped= 368  F1=0.9723  661s
+   drop20  dropped= 417  F1=0.9716  683s
+   soft    dropped=   0  F1=0.9727  708s
+fold 3: inner done 783s | suspects p<.05: 328
+   base    dropped=   0  F1=0.9700  819s
+   drop02  dropped= 291  F1=0.9718  842s
+   drop05  dropped= 328  F1=0.9713  866s
+   drop10  dropped= 361  F1=0.9709  888s
+   drop20  dropped= 416  F1=0.9700  909s
+   soft    dropped=   0  F1=0.9704  935s
+fold 4: inner done 1013s | suspects p<.05: 334
+   base    dropped=   0  F1=0.9733  1045s
+   drop02  dropped= 293  F1=0.9728  1070s
+   drop05  dropped= 334  F1=0.9726  1095s
+   drop10  dropped= 381  F1=0.9727  1117s
+   drop20  dropped= 421  F1=0.9723  1137s
+   soft    dropped=   0  F1=0.9743  1163s
+{
+ "base": {
+  "f1": 0.97102,
+  "errors": 625,
+  "test_changes_vs_base": 0
+ },
+ "drop02": {
+  "f1": 0.97086,
+  "errors": 628,
+  "test_changes_vs_base": 26
+ },
+ "drop05": {
+  "f1": 0.97062,
+  "errors": 634,
+  "test_changes_vs_base": 29
+ },
+ "drop10": {
+  "f1": 0.9706,
+  "errors": 634,
+  "test_changes_vs_base": 34
+ },
+ "drop20": {
+  "f1": 0.97002,
+  "errors": 647,
+  "test_changes_vs_base": 36
+ },
+ "soft": {
+  "f1": 0.97074,
+  "errors": 631,
+  "test_changes_vs_base": 28
+ }
+}
+total 1163s

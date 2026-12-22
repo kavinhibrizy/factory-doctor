@@ -1,0 +1,7 @@
+30 ['n_int_snr4', 'b_n_harm_snr_gt3', 'e350_env_peak_snr', 'o1.0_rel', 'o2.0_rel', 'e450_env_peak_snr', 'e350_sq_peak_snr', 'b_spec_ent_lf', 'b_high_harm_snr_mean', 'b_ord_2_norm', 'b_frac_1x', 'b_spec_ent_hf', 'b_spec_flat_hf', 'o9.0_rel', 'e450_sq_peak_snr', 'o2_vs_floor_5_150', 'b_env_bearing_max_snr', 'o8.0_rel', 'e650_env_peak_snr', 'b_env_spec_max_med', 'r3_1', 'o2.0_log', 'kurt', 'o2_vs_floor_3_1024', 'b_env_bearing_max_norm', 'o2_vs_floor_700_1024', 'r2_1', 'r0.5_1', 'o3.0_rel', 'o1_load_adj']
+fold 0: gx F1=0.9698 base=0.9702 (46s)
+fold 1: gx F1=0.9681 base=0.9684 (91s)
+fold 2: gx F1=0.9728 base=0.9731 (143s)
+fold 3: gx F1=0.9701 base=0.9700 (192s)
+fold 4: gx F1=0.9729 base=0.9733 (238s)
+[gx30] OOF F1=0.97073 err=631  (LGB base 0.97102 / 625)

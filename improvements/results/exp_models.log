@@ -1,0 +1,5 @@
+lgb_balanced   OOF F1=0.97084 err=629 (123s)
+lgb_permount   OOF F1=0.97090 err=627 (203s)
+logreg         OOF F1=0.96420 err=773 (7s)
+extratrees     OOF F1=0.96850 err=679 (275s)
+lgb_deep       OOF F1=0.97050 err=636 (390s)

@@ -5,7 +5,7 @@ test_machines.csv
 sample_submission.csv
 submission.csv
 
-# Jupyter & Python caches
+# Jupyter, Python & virtual envs
 .ipynb_checkpoints/
 __pycache__/
 *.py[cod]
@@ -14,3 +14,13 @@ __pycache__/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Experiment caches, logs & local backups
+improvements/cache/
+experiments/cache/
+experiments/__pycache__/
+catboost_info/
+archive/
+*.parquet
+*.pkl
+*.npz

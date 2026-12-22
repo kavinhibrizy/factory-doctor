@@ -1,0 +1,34 @@
+seed2 rounds=700 select=None: F1=0.97096 err=626 (177s)
+seed3 rounds=700 select=None: F1=0.97075 err=631 (65s)
+base150 rounds=700 select=None: F1=0.97084 err=629 (187s)
+lr02_r1200 rounds=1200 select=None: F1=0.97087 err=628 (130s)
+lr015_r2000 rounds=2000 select=None: F1=0.97084 err=629 (392s)
+leaves15 rounds=1000 select=None: F1=0.97031 err=641 (58s)
+leaves63 rounds=500 select=None: F1=0.97033 err=640 (202s)
+mindata80 rounds=800 select=None: F1=0.97093 err=627 (66s)
+ff15 rounds=800 select=None: F1=0.97058 err=635 (46s)
+ff50 rounds=700 select=None: F1=0.97096 err=626 (87s)
+l2_10 rounds=800 select=None: F1=0.97027 err=642 (94s)
+l1_1 rounds=700 select=None: F1=0.97037 err=640 (63s)
+extra rounds=1200 select=None: F1=0.97008 err=647 (49s)
+depth5 rounds=1000 select=None: F1=0.97049 err=637 (49s)
+mcw rounds=700 select=None: F1=0.97070 err=632 (37s)
+pathsmooth rounds=800 select=None: F1=0.97111 err=623 (78s)
+
+RANKING
+0.97111 pathsmooth
+0.97096 ff50
+0.97096 seed2
+0.97093 mindata80
+0.97087 lr02_r1200
+0.97084 base150
+0.97084 lr015_r2000
+0.97075 seed3
+0.97070 mcw
+0.97058 ff15
+0.97049 depth5
+0.97037 l1_1
+0.97033 leaves63
+0.97031 leaves15
+0.97027 l2_10
+0.97008 extra

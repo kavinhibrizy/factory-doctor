@@ -1,0 +1,25 @@
+fold 0 repeat 0 done 246s
+fold 0 repeat 1 done 478s
+fold 0 repeat 2 done 678s
+fold 0 | lgb=0.9700 | xgb=0.9695 | mlp=0.9661 | ENS=0.9702
+fold 1 repeat 0 done 923s
+fold 1 repeat 1 done 1234s
+fold 1 repeat 2 done 1488s
+fold 1 | lgb=0.9684 | xgb=0.9677 | mlp=0.9669 | ENS=0.9679
+fold 2 repeat 0 done 1711s
+fold 2 repeat 1 done 1911s
+fold 2 repeat 2 done 2081s
+fold 2 | lgb=0.9727 | xgb=0.9733 | mlp=0.9701 | ENS=0.9739
+fold 3 repeat 0 done 2255s
+fold 3 repeat 1 done 2508s
+fold 3 repeat 2 done 2770s
+fold 3 | lgb=0.9711 | xgb=0.9711 | mlp=0.9677 | ENS=0.9711
+fold 4 repeat 0 done 2997s
+fold 4 repeat 1 done 3286s
+fold 4 repeat 2 done 3554s
+fold 4 | lgb=0.9731 | xgb=0.9725 | mlp=0.9651 | ENS=0.9719
+OOF lgb: 0.97106
+OOF xgb: 0.97083
+OOF mlp: 0.96717
+OOF ENSEMBLE (teammate single-seed was 0.97121): 0.97101  errors=624
+total 3554s

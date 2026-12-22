@@ -19,6 +19,7 @@ Semua angka CV di bawah memakai split yang sama dengan v2 (`StratifiedKFold(5, s
 | **v5** | **Ensemble dilatih ulang di 100% data + offset ambang per kelas** | 0.97196 (nested) | **0.9848** |
 | **v6 s1.5** | **Offset v5 dikali 1.5 (lebih berani menebak fault), 20 baris beda dari v5** | 0.97194 (OOF, offset in-sample) | **0.9851** |
 | v6 s2.0 | Offset v5 dikali 2.0, 62 baris beda dari v5 | 0.96976 | belum di-upload (kandidat berikutnya) |
+| `v6_improved` (`notebooks/factory_doctor_v6_improved.ipynb`) | v5 + hum vs 2X separation (`ls2_hum_sep`, `hum*_excess`), `temp_excess`, `env450_p99_50`, `path_smooth=5.0`, `HGB top-160`, full-train 3× + global offset | 0.97211 (nested) | 0.9848 (turun / tidak naik dari terbaik sebelumnya) |
 
 Catatan: leaderboard publik naik setiap kali prediksi digeser dari healthy ke fault (0.9839 → 0.9848 → 0.9851), padahal CV dengan label bising tidak melihat kenaikan itu. Dugaan kuat: label test yang bersih punya lebih banyak fault "samar" daripada yang dipelajari model dari label train.
 
@@ -57,6 +58,8 @@ Catatan: leaderboard publik naik setiap kali prediksi digeser dari healthy ke fa
 | Hybrid CNN + 642 fitur tabular | `hybrid.py` | Fold 0: 0.9665. Blend dengan LGB cuma 127 → 126 error. |
 | Prior matching (geser porsi kelas test = porsi train) | `make_sub_prior.py` | Mengubah 230 baris, OOF dengan offset yang sama turun ke 0.9652. Terlalu berisiko. |
 | Detektor ketukan pita sempit (8 pita × 4 harmonik × slip) | `det_comb.py`, `audit_brg_d.py` | AUC 0.67 vs fitur v2 0.675, tidak lebih baik. |
+| Offset terpisah per `sensor_mount` (`bearing_housing` vs `motor_base`) | — | 0.97200 (nested) vs global 0.97211; terlalu banyak parameter (10 vs 5) sehingga tidak mengalahkan offset global. |
+| `v6_improved`: pemisahan hum 50/100 Hz vs 2X, `temp_excess`, `env450_p99_50`, `HGB top-160`, `path_smooth=5.0` | `factory_doctor_v6_improved.ipynb` | Nested CV naik tipis `0.97196 → 0.97211` (`600` error), namun di publik turun menjadi **0.9848** (hanya beda 15 baris dari `v5`). |
 
 ### 3b. Eksperimen model dan blend (OOF, dibandingkan dengan v5 nested = 0.97196)
 
@@ -105,9 +108,9 @@ Diurutkan dari yang paling menjanjikan:
 2. **Koreksi label train (sedang berjalan).** `full_train_relabel.py 3 0.7 rl07`: baris train berlabel healthy yang menurut ensemble OOF yakin fault (p(healthy) < 0.3, 83 baris: 21 bearing, 55 imbalance, 7 misalignment) diganti labelnya, lalu ensemble dilatih ulang di 100% data. Ini versi terarah dari pergeseran healthy → fault. CV dengan label bising tidak bisa menilainya, jadi hanya bisa dinilai di publik.
 3. ~~Offset per kelompok~~ sudah dicoba per `sensor_mount`, kalah dari global (lihat 3b).
 4. ~~Augmentasi sintetis~~ sudah dicoba (lihat 3b). Yang belum: memakai model sintetis hanya untuk keputusan healthy vs imbalance di baris yang dua kelas teratasnya healthy/imbalance.
-5. **Pemisahan hum vs 2X** saat `|2X − 50|` atau `|2X − 100|` < 1 Hz, misalnya dengan fit least-squares yang memodelkan hum dan 2X sebagai dua sinus terpisah memakai rpm hasil refine. Potensinya sekitar 10 error.
+5. ~~**Pemisahan hum vs 2X**~~ sudah diuji di `v6_improved` (`ls2_hum_sep`, `hum50_excess`, `hum100_excess`) — CV hanya +0.00015 dan skor publik jadi **0.9848** (tidak membantu di publik).
 6. **Representasi sinyal baru untuk kasus samar.** Peringkat atas publik sekitar 0.992, jadi masih ada sinyal yang belum kita tangkap, terutama imbalance ringan dan bearing ringan di `motor_base` yang terbaca healthy. Fitur buatan tangan tambahan sudah mentok; yang belum dicoba serius adalah model deep di spektrum order resolusi tinggi dengan training lebih lama.
-7. **Pilihan final yang aman:** ranking akhir memakai 70% private, **berdasarkan upload dengan skor publik terbaik**. ranking akhir memakai 70% private. Pilih versi yang didukung CV dan publik sekaligus, jangan yang hanya menang di publik.
+7. **Pilihan final yang aman:** ranking akhir memakai 70% private, **berdasarkan upload dengan skor publik terbaik**. Pilih versi yang didukung CV dan publik sekaligus, jangan yang hanya menang di publik.
 
 ---
 

@@ -9,7 +9,7 @@ for name, P, w in [('submission_v5_full.csv', T, np.zeros(5)), ('submission_v5_f
     sub = pd.DataFrame({'id': test.id, 'label': C[(np.log(P + 1e-9) + w).argmax(1)]})
     assert len(sub) == 10000 and sub.id.is_unique and set(sub.id) == set(sample.id) and sub.label.isin(C).all()
     sub.to_csv(name, index=False)
-    for ref in ['../submission(2).csv', 'submission_v3_ens_thresh.csv']:
+    for ref in ['../submissions/submission(2).csv', 'submission_v3_ens_thresh.csv']:
         old = pd.read_csv(ref).label.values; ch = old != sub.label.values
         print(f'{name} vs {ref}: {ch.sum()} rows changed', pd.Series([f"{a}->{b}" for a, b in zip(old[ch], sub.label.values[ch])]).value_counts().head(6).to_dict())
     print(sub.label.value_counts(normalize=True).round(4).to_dict())

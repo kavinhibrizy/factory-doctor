@@ -12,7 +12,7 @@ import torch.nn.functional as F
 
 DEVICE = 'cuda' if torch.cuda.is_available() else 'cpu'
 N_JOBS = 8
-DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'factory_doctor_round1')
+DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
 bearings = pd.read_csv(os.path.join(DATA, 'bearings.csv'))
 
 

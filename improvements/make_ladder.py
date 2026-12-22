@@ -8,7 +8,7 @@ W = np.array([0.65, -0.65, -0.55, 0.15, -0.45])
 T = np.load('cache/test_full_ens.npy'); P = np.load('cache/oof_ens_v2ms.npy')
 test = pd.read_csv(f'{DATA}/test_machines.csv')
 v5 = pd.read_csv('submission_v5_full_thresh.csv').label.values
-v2 = pd.read_csv('../submission(2).csv').label.values
+v2 = pd.read_csv('../submissions/submission(2).csv').label.values
 print(' s   | OOF F1  | healthy% test | changed vs v2 | changed vs v5')
 for s in [0, 1.0, 1.5, 2.0, 2.5, 3.0]:
     lab = C[(np.log(T + 1e-9) + s * W).argmax(1)]

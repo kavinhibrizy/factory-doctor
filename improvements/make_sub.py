@@ -12,7 +12,7 @@ lab = C[(np.log(T + 1e-9) + w).argmax(1)]
 sub = pd.DataFrame({'id': test.id, 'label': lab})
 assert list(sub.columns) == ['id', 'label'] and len(sub) == 10000 and sub.id.is_unique and set(sub.id) == set(sample.id) and sub.label.isin(C).all()
 sub.to_csv('submission_v3_ens_thresh.csv', index=False)
-old = pd.read_csv('../submission(2).csv')
+old = pd.read_csv('../submissions/submission(2).csv')
 ch = old.label.values != sub.label.values
 print('rows changed vs submission(2):', ch.sum())
 print(pd.Series([f'{a}->{b}' for a, b in zip(old.label[ch], sub.label[ch])]).value_counts().to_string())

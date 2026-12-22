@@ -16,5 +16,5 @@ print('offsets', dict(zip(C, w.round(2)))); print('test shares', dict(zip(C, sha
 print('same offsets on OOF: F1', round(f1_score(y, (np.log(P + 1e-9) + w).argmax(1), average='macro'), 5), 'vs raw', round(f1_score(y, P.argmax(1), average='macro'), 5))
 test = pd.read_csv(f'{DATA}/test_machines.csv')
 sub = pd.DataFrame({'id': test.id, 'label': C[(np.log(T + 1e-9) + w).argmax(1)]}); sub.to_csv('submission_v4_priormatch.csv', index=False)
-old = pd.read_csv('../submission(2).csv'); ch = old.label.values != sub.label.values
+old = pd.read_csv('../submissions/submission(2).csv'); ch = old.label.values != sub.label.values
 print('rows changed vs submission(2):', ch.sum()); print(pd.Series([f'{a}->{b}' for a, b in zip(old.label[ch], sub.label[ch])]).value_counts().head(8).to_string())

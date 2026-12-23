@@ -1,0 +1,4 @@
+# Preserve LF line endings in text model artifacts so LightGBM/XGBoost parsers succeed on Windows
+models/*.txt text eol=lf
+models/*.json text eol=lf
+models/*.joblib binary

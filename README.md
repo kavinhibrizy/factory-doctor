@@ -2,7 +2,7 @@
 
 Interactive predictive-maintenance Streamlit platform (**Industrial Condition Intelligence**) for diagnosing 5 rotating-equipment conditions (`healthy`, `imbalance`, `misalignment`, `bearing_fault`, `looseness`) across 4 factory asset types (`pump`, `fan`, `compressor`, `conveyor_motor`).
 
-> **Demo Environment:** Uses static vibration windows (`2,048` samples @ `2,048 Hz`, `1.0 s`), **not** a live factory SCADA feed. Automatically runs in **Full Dataset Mode** when the authorized competition datasets are present locally (or downloaded & SHA-256-verified via `FD_DATA_BASE_URL` + `data_manifest.json`), and falls back gracefully to **Cloud Upload Mode** (user-uploaded `.csv`/`.npy` files and clearly labeled synthetic demo waveforms) otherwise.
+> **Demo Environment:** Uses static vibration windows (`2,048` samples @ `2,048 Hz`, `1.0 s`), **not** a live factory SCADA feed. Runs directly in **Full Dataset Mode** using the authorized datasets and verified caches tracked in this repository (no external hosting or `FD_DATA_BASE_URL` required). Fallback **Cloud Upload Mode** remains available if dataset files are omitted.
 
 ## Model Performance (Verified 5-Fold OOF)
 
@@ -39,11 +39,11 @@ factory_doctor_round1/
 ├── fd_inference.py          # Streamlit-free inference, synthetic demo, validator & chunked batch
 ├── fd_phase2.py             # Health Index, Priority, native TreeSHAP, excess & OOF failure analysis
 ├── fd_phase3.py             # 44.1 kHz sonification, signal diff, asset comparison & EN/ID I18N
-├── data_manifest.json       # Versioned manifest (sizes + SHA-256 digests; URLs via FD_DATA_BASE_URL)
+├── data_manifest.json       # SHA-256 integrity manifest for all 8 dataset/cache assets
 ├── train_bundle.py          # 5-fold CV + full refit exporter into models/
 ├── models/                  # Exported LightGBM + XGBoost + Ridge bundle (~18.6 MB)
-├── data/bearings.csv        # Bearing geometry (raw .npy/CSVs & submissions gitignored)
-├── data/healthy_ref.json    # Compact empirical P50-P99.5 healthy quantiles (5,821 train rows)
+├── data/                    # Authorized train/test .npy, *_machines.csv, bearings.csv, healthy_ref.json
+├── experiments/cache/       # Verified F_train.pkl, F_test.pkl, oof_v5_predictions.npz
 ├── tests/                   # test_full_dataset_mode.py, test_cloud_mode.py, test_phase2..4.py
 ├── requirements.txt         # Pinned PyTorch-free dependencies (tested on Python 3.15.2)
 ├── DEPLOYMENT.md            # Streamlit Community Cloud deployment guide

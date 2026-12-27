@@ -1,7 +1,11 @@
-# Large competition datasets & submissions
+# Large competition datasets & submissions (whitelist authorized Factory Doctor assets below)
 *.npy
+!data/train_vibration.npy
+!data/test_vibration.npy
 train_machines.csv
 test_machines.csv
+!data/train_machines.csv
+!data/test_machines.csv
 sample_submission.csv
 submission.csv
 submissions/*.csv
@@ -17,12 +21,18 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# Experiment caches, logs & local backups
+# Experiment caches, logs & local backups (whitelist authorized v5 caches below)
 improvements/cache/
-experiments/cache/
+experiments/cache/*
+!experiments/cache/F_train.pkl
+!experiments/cache/F_test.pkl
+!experiments/cache/oof_v5_predictions.npz
 experiments/__pycache__/
 catboost_info/
 archive/
 *.parquet
 *.pkl
+!experiments/cache/F_train.pkl
+!experiments/cache/F_test.pkl
 *.npz
+!experiments/cache/oof_v5_predictions.npz

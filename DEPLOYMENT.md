@@ -1,67 +1,66 @@
 # Factory Doctor — Deployment Guide (Streamlit Community Cloud)
 
-This guide documents deploying **Factory Doctor · Vibration HMI** cleanly while respecting repository size limits, model-artifact integrity, and scientific transparency.
+This guide documents deploying **`kavinhibrizy/factory-doctor`** (`main`, `app.py`) to **Streamlit Community Cloud** without redistributing restricted competition datasets.
 
 ## 1. Tracked vs Ignored Assets
 
-| Asset | Size | Tracked in Git? | Notes |
+| Asset | Size | Tracked on GitHub? | Runtime Role |
 |---|---:|---|---|
-| `models/lgb_v5.txt` | ~11.9 MB | **Yes** | Pure **LF** line endings enforced by `.gitattributes` (LightGBM 4.7 rejects CRLF) |
-| `models/xgb_v5.json` | ~5.8 MB | **Yes** | Native XGBoost JSON |
-| `models/bundle_meta.joblib` | ~6 KB | **Yes** | Feature order, class order, Ridge baselines, offsets `W`, CV metrics |
-| `data/bearings.csv` | <1 KB | **Yes** | Bearing characteristic geometry |
-| `data/train_vibration.npy` | ~78 MB | No (`.gitignore`) | Required for full Monitor / Lab preset browsing |
-| `data/test_vibration.npy` | ~39 MB | No (`.gitignore`) | Required for Test set browsing |
-| `data/train_machines.csv` | ~1.3 MB | No (`.gitignore`) | Required for metadata & presets |
-| `data/test_machines.csv` | ~0.6 MB | No (`.gitignore`) | Required for Test metadata |
-| `experiments/cache/F_*.pkl` | ~75 MB | No (`.gitignore`) | Optional speedup cache (app falls back cleanly to live extraction) |
-| `experiments/cache/oof_v5_predictions.npz` | ~1.1 MB | No (`.gitignore`) | Enables verified 5-fold OOF **Model Failure Analysis** panel |
+| `models/lgb_v5.txt` | ~11.9 MB | **Yes** (real LF file, no LFS) | Required — LightGBM 50% ensemble branch (protected by `.gitattributes`) |
+| `models/xgb_v5.json` | ~5.8 MB | **Yes** | Required — XGBoost 50% ensemble branch |
+| `models/bundle_meta.joblib` | ~6 KB | **Yes** | Required — 642 features, class order, 8 Ridge baselines, offsets `W`, verified 5-fold OOF metrics |
+| `data/bearings.csv` | <1 KB | **Yes** | Required — bearing characteristic geometry |
+| `data/train_vibration.npy` | ~78 MB | No (`.gitignore`) | Local full-dataset browsing & presets |
+| `data/test_vibration.npy` | ~39 MB | No (`.gitignore`) | Local Test-set browsing |
+| `data/train_machines.csv` | ~1.3 MB | No (`.gitignore`) | Local metadata & healthy reference quantiles |
+| `data/test_machines.csv` | ~0.6 MB | No (`.gitignore`) | Local Test metadata |
+| `experiments/cache/F_*.pkl` | ~76 MB | No (`.gitignore`) | Optional local speedup cache |
+| `experiments/cache/oof_v5_predictions.npz` | ~1.1 MB | No (`.gitignore`) | Optional — enables row-level **Model Failure Analysis** |
+| `submissions/*.csv`, `improvements/submissions/*.csv` | ~2 MB total | No (`.gitignore`, untracked) | Kept locally only |
 
-> **Important:** Do **not** replace `models/*.txt` or `models/*.json` with Git LFS pointers unless LFS pulling is configured on the deployment host. `fd_inference.verify_model_artifacts()` checks for LFS pointers and CRLF corruption at startup.
+> **Redistribution Notice:** `docs/PROBLEM_STATEMENT.md` does not grant public redistribution rights for raw competition datasets. Do **not** commit `data/*.npy` or `data/*_machines.csv` to GitHub without explicit organizer permission.
 
-## 2. Streamlit Community Cloud Setup
+## 2. Two Runtime Modes (Automatic Detection)
 
-1. Push the repository to GitHub (confirm `.gitattributes` is committed so `models/lgb_v5.txt` keeps LF line endings).
-2. In Streamlit Community Cloud:
-   - **Repository:** your GitHub fork/repo
+### A. Cloud Upload Mode *(fresh GitHub clone — no competition datasets)*
+Automatically activates when raw `data/*.npy` / `*_machines.csv` are absent:
+- **Machine Monitor:** upload `.csv`/`.npy` (`2,048` samples @ `2,048 Hz`, max `5 MB`) **or** explore a clearly labeled **Synthetic Demo Waveform (`SYNTH-DEMO-01`, NOT competition data)** with interactive operating metadata inputs, real 642-feature inference, CAD schematic, Diagnostic Summary, TreeSHAP (`Explain This Diagnosis`), Ridge `excess_*` breakdown, and Signal Scope.
+  - *Unavailable without local dataset:* **Machine Health Index & Maintenance Priority** (require empirical healthy P90–P99.5 quantiles from `train_machines.csv` / `F_train.pkl`) — honestly withheld rather than using fabricated thresholds.
+- **Fault Injection Lab:** fully functional using uploaded signals or the clearly labeled **Synthetic Demo Baseline** (`3 × 2` scenario presets, real fault physics, `Overlay`/`Side-by-Side`/`Difference` views, and `44.1 kHz` transformed-audio sonification).
+  - *Unavailable without local dataset:* preset **Asset Comparison** between competition rows.
+- **Batch & Model Health:**
+  - **Upload Batch Screener** scores uploaded `(N, 2048)` batches via `score_batch_chunked` with CSV export.
+  - **Verified 5-Fold OOF Validation** (`0.97073` raw / `0.97204` +W), `5×5` confusion matrix, per-class Precision/Recall/F1, **Top Physics Features (Gain %)**, and **`W` Offset Adjustment** all load directly from tracked `models/bundle_meta.joblib`.
+  - *Unavailable without `oof_v5_predictions.npz`:* row-level **Model Failure Analysis** (safely shows `OOF CACHE MISSING`).
+
+### B. Full Local Dataset Mode *(local machine with `data/*.npy` & CSVs)*
+Unlocks all 20,000 train / 10,000 test asset presets, empirical **Health Index & Maintenance Priority**, preset **Asset Comparison**, and full **Fleet Batch Screener** with `Open Monitor`.
+
+## 3. Exact Streamlit Community Cloud Steps
+
+1. Review local git changes (`git status`) and **push to `main`** when approved.
+2. Open [share.streamlit.io](https://share.streamlit.io/) → **Create app**.
+3. Set:
+   - **Repository:** `kavinhibrizy/factory-doctor`
    - **Branch:** `main`
    - **Main file path:** `app.py`
-   - **Python version:** `3.12`–`3.15` (tested on **`3.15.2`** with pinned wheels in `requirements.txt`)
-3. Dependencies are pinned in `requirements.txt` (PyTorch-free, lean install).
-4. Upload guardrail is enforced in both `.streamlit/config.toml` (`maxUploadSize = 5`) and `fd_inference.py` (`MAX_UPLOAD_BYTES = 5 MB`).
+4. Expand **Advanced settings**:
+   - **Python version:** select **`3.15`** (or `3.12`/`3.13`/`3.14` — `numpy==2.5.5` and `scikit-learn==1.10.0` support Python `3.12`–`3.15`; `requirements.txt` was tested on **`3.15.2`**).
+5. Click **Deploy**.
+6. Verify the app opens cleanly in **CLOUD UPLOAD MODE**, toggle **EN ↔ ID**, run **Explain This Diagnosis**, inject **Imbalance 1X** in **Fault Injection Lab**, and confirm **5-Fold OOF Validation** renders in **Batch & Model Health**.
 
-## 3. Dataset Provisioning Options for Public Deploy
+## 4. Security & Validation Rules
 
-Because the raw competition `.npy` arrays (~117 MB total) are gitignored:
-- **Option A (Recommended for demos):** Build a compact representative sample bundle (e.g. 200 balanced train rows + 100 test rows) hosted in a dedicated `data/sample/` path or external object storage / Hugging Face Dataset and download on first startup.
-- **Option B (Local / private server):** Place the original `train_machines.csv`, `test_machines.csv`, `train_vibration.npy`, `test_vibration.npy` in `data/` and optionally `F_train.pkl`, `F_test.pkl`, `oof_v5_predictions.npz` in `experiments/cache/`.
-- Without the competition dataset files, `app.py` reports a clear, actionable startup message instead of crashing with a traceback.
+- Uploaded `.npy` files are loaded strictly with `allow_pickle=False`.
+- Server and code both enforce a `5 MB` upload limit (`.streamlit/config.toml` `maxUploadSize = 5` and `fd_inference.MAX_UPLOAD_BYTES`).
+- Uploaded signals must contain exactly `2,048` finite numeric samples (`@ 2,048 Hz`); invalid lengths, `NaN`/`Inf`, non-numeric text, and unsupported extensions are rejected with user-facing messages.
+- No credentials, API keys, or local filesystem paths are hardcoded in the runtime modules.
 
-## 4. Local Clean-Environment Verification
+## 5. Local Verification Commands
 
 ```powershell
-# Create clean venv & install pinned dependencies
-uv venv --python 3.15
-uv pip install --python .\.venv\Scripts\python.exe --only-binary=:all: -r requirements.txt
-
-# Verify artifacts, unit tests, and integration tests
+.\.venv\Scripts\python.exe tests/test_cloud_mode.py
 .\.venv\Scripts\python.exe tests/test_phase2.py
 .\.venv\Scripts\python.exe tests/test_phase3.py
 .\.venv\Scripts\python.exe tests/test_phase4.py
-
-# Launch application
-.\.venv\Scripts\streamlit.exe run app.py --server.port 8502
 ```
-
-## 5. Measured Runtime Benchmarks (Local Windows Desktop)
-
-- Model bundle load (`lgb_v5.txt` + `xgb_v5.json` + `bundle_meta.joblib`): **`~1.50 s`**
-- Single-signal feature extraction + 50/50 ensemble inference: **`~0.16–0.17 s`**
-- Model artifacts total size on disk: **`~17.8 MB`**
-- Native exact TreeSHAP additivity error: LightGBM **`3.55e-15`**, XGBoost **`9.26e-07`**
-
-## 6. Security & Validation Rules
-
-- Uploaded `.npy` files are loaded strictly with `allow_pickle=False`.
-- Uploaded `.csv`/`.npy` signals must be exactly `2,048` finite numeric samples (`@ 2,048 Hz`), max `5 MB`.
-- Invalid lengths, `NaN`/`Inf`, non-numeric values, and unsupported extensions are rejected with user-facing messages (no silent padding, truncation, or zero-filling).

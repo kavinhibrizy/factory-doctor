@@ -1056,8 +1056,10 @@ def get_datasets() -> dict[str, Any]:
 @st.cache_data(show_spinner=False)
 def get_presets_and_baselines() -> tuple[dict[str, int], list[int]]:
     """Pick 5 high-confidence textbook presets covering all 4 machine types + 8 healthy baselines."""
-    bundle = get_bundle()
     ds = get_datasets()
+    if not ds.get("available", True) or ds["train_df"].empty:
+        return {}, []
+    bundle = get_bundle()
     train_df = ds["train_df"]
     F_tr = ds["F_train"]
     target_mt = {
@@ -1838,15 +1840,15 @@ def init_state(presets: dict[str, int], baselines: list[int]) -> None:
         "nav_view": "monitor",
         "mon_source": "Train set",
         "mon_mtype": "All",
-        "mon_idx": presets["bearing_fault"],
-        "mon_preset": "bearing_fault",
+        "mon_idx": presets.get("bearing_fault", 0),
+        "mon_preset": "bearing_fault" if presets else None,
         "mon_ctl_ver": 0,
         "mon_use_offsets": True,
         "mon_scope": "Envelope",
         "mon_max_hz": 320,
         "mon_show_orders": True,
         "mon_show_hum": True,
-        "lab_base_idx": baselines[0],
+        "lab_base_idx": baselines[0] if baselines else 0,
         "lab_use_offsets": True,
         "lab_amp_1x": 0.0,
         "lab_amp_2x": 0.0,
@@ -1929,7 +1931,11 @@ def render_asset_status_strip(meta: dict[str, Any], pred_label: str, source_labe
     lang = cur_lang()
     st_lbl, st_fg, st_bg, st_bd = monitoring_status(pred_label, lang)
     mount_txt = "BRG HSG (DE-01)" if meta["sensor_mount"] == "bearing_housing" else "BASE (MB-01)"
-    ds_ctx = "TRAIN" if source_label == "Train set" else "TEST"
+    ds_ctx = (
+        "TRAIN" if source_label == "Train set"
+        else "TEST" if source_label == "Test set"
+        else source_label.upper()
+    )
     m_lbl = MACHINE_UI_REV.get(meta["machine_type"], str(meta["machine_type"])).upper()
     render_html(
         f"""
@@ -2198,7 +2204,171 @@ def render_explain_and_excess(
             )
 
 
+def render_cloud_monitor_view(bundle: dict[str, Any]) -> None:
+    """Dataset-independent Machine Monitor for Streamlit Community Cloud (Upload or Synthetic Demo)."""
+    lang = cur_lang()
+    bearing_list = bundle["bearings"]["bearing_model"].tolist()
+    lead_txt = (
+        "Unggah sinyal getaran .csv/.npy (2.048 sampel @ 2.048 Hz) atau coba gelombang demo sintetis dengan inferensi 642 fitur nyata."
+        if lang == "id"
+        else "Upload a .csv/.npy vibration signal (2,048 samples @ 2,048 Hz) or explore a clearly labeled synthetic demo waveform with real 642-feature inference."
+    )
+    render_html(f'<div class="fd-lead">{html.escape(lead_txt)}</div>')
+
+    synth_sig, synth_meta = fd_inference.build_synthetic_demo_signal()
+    custom_sig: np.ndarray | None = None
+    with st.container(border=True):
+        c1, c2, c3 = st.columns([1.3, 2.5, 0.9], vertical_alignment="bottom")
+        with c1:
+            c_mode = st.selectbox(
+                "Signal source" if lang == "en" else "Sumber sinyal",
+                ["Synthetic Demo (not real data)", "Upload .npy / .csv"],
+                key="ui_cloud_mon_src",
+            )
+        with c2:
+            if c_mode == "Upload .npy / .csv":
+                up = st.file_uploader("Upload vibration (2048 samples)", type=["npy", "csv"], label_visibility="collapsed", key="ui_cloud_mon_up")
+                if up is not None:
+                    arr, err = parse_uploaded_signals(up)
+                    if err:
+                        st.error(err)
+                    elif arr is not None:
+                        custom_sig = arr[0]
+                        st.caption(f"Loaded {arr.shape[0]} signal(s) · {arr.shape[1]:,} samples @ {fd_core.FS:,} Hz (using #1).")
+            else:
+                st.caption("Deterministic synthetic baseline waveform — **NOT** real competition data.")
+        with c3:
+            use_off = st.toggle("Offsets (W)", value=st.session_state["mon_use_offsets"], key="ui_cloud_mon_off")
+            st.session_state["mon_use_offsets"] = use_off
+
+        if c_mode == "Upload .npy / .csv":
+            tmpl = build_input_templates(synth_sig, synth_meta)
+            d1, d2, d3 = st.columns(3)
+            d1.download_button("Synthetic CSV Template", data=tmpl["vib_csv"], file_name="factory_doctor_synthetic_template.csv", mime="text/csv", width="stretch", key="dl_cloud_mon_csv")
+            d2.download_button("Synthetic NPY Template", data=tmpl["vib_npy"], file_name="factory_doctor_synthetic_template.npy", mime="application/octet-stream", width="stretch", key="dl_cloud_mon_npy")
+            d3.download_button("Metadata CSV Template", data=tmpl["meta_csv"], file_name="factory_doctor_metadata_template.csv", mime="text/csv", width="stretch", key="dl_cloud_mon_meta")
+
+        render_html('<div class="fd-mini-head" style="border-top:1px solid #E5E9F0; padding-top:0.45rem;">Operating Metadata (Required for 642-Feature Pipeline)</div>')
+        m1, m2, m3, m4, m5, m6 = st.columns(6)
+        mt_opts = list(MACHINE_UI.keys())
+        mnt_opts = list(MOUNT_UI.keys())
+        mt_val = MACHINE_UI[m1.selectbox("Machine", mt_opts, index=0, key="cm_mt")]
+        brg_val = m2.selectbox("Bearing", bearing_list, index=0, key="cm_brg")
+        mnt_val = MOUNT_UI[m3.selectbox("Mount", mnt_opts, index=0, key="cm_mnt")]
+        rpm_val = float(m4.number_input("RPM", 600, 3800, 1500, 25, key="cm_rpm"))
+        load_val = float(m5.number_input("Load %", 10, 100, 60, 5, key="cm_load"))
+        temp_val = float(m6.number_input("Temp °C", 15.0, 95.0, 48.0, 1.0, key="cm_temp"))
+
+    active_sig, base_meta = (
+        (custom_sig, {**synth_meta, "id": "UPLOAD-01", "is_synthetic": False})
+        if (c_mode == "Upload .npy / .csv" and custom_sig is not None)
+        else fd_inference.build_synthetic_demo_signal(
+            machine_type=mt_val, rpm=rpm_val, bearing_model=str(brg_val), load_pct=load_val, sensor_mount=mnt_val, temperature_c=temp_val
+        )
+    )
+    meta = {
+        **base_meta,
+        "machine_type": mt_val,
+        "bearing_model": str(brg_val),
+        "sensor_mount": mnt_val,
+        "rpm": rpm_val,
+        "load_pct": load_val,
+        "temperature_c": temp_val,
+    }
+    res = fd_inference.predict_machine(active_sig, meta, bundle, use_offsets=use_off)
+    pred = res["pred"]
+    diag = res["diag"]
+    pred_label = res["predicted_class"]
+    pred_idx = res["predicted_idx"]
+    p_ens = pred["p_ens"][0]
+    p_lgb = pred["p_lgb"][0]
+    p_xgb = pred["p_xgb"][0]
+    color = fd_core.CLASS_COLORS[pred_label]
+    src_tag = "UPLOAD" if (c_mode == "Upload .npy / .csv" and custom_sig is not None) else "SYNTHETIC DEMO"
+
+    render_asset_status_strip(meta, pred_label, src_tag)
+
+    col_left, col_right = st.columns([1.08, 1.0], gap="medium")
+    with col_left:
+        with st.container(border=True):
+            render_html(f'<div class="fd-card-head"><span class="fd-card-title">{html.escape(fd_phase3.t("card_schematic", lang))}</span><span class="fd-chip">{html.escape(str(meta["id"]))} · {html.escape(src_tag)}</span></div>')
+            render_html(render_machine_svg(meta["machine_type"], pred_label, meta["sensor_mount"], float(meta["rpm"]), str(meta["id"]), uid="cmon", bearing_model=str(meta["bearing_model"])))
+            b_row = bearing_row_for(bundle, str(meta["bearing_model"]))
+            o1_amp = max(diag["order_amps"][1], 1e-6)
+            render_html(
+                f"""
+                <div class="fd-spec-grid">
+                    <div><div class="fd-spec-label">RPM</div><div class="fd-spec-val">{rpm_val:.0f}</div></div>
+                    <div><div class="fd-spec-label">1X Freq</div><div class="fd-spec-val">{diag['f1']:.2f} Hz</div></div>
+                    <div><div class="fd-spec-label">Load</div><div class="fd-spec-val">{load_val:.0f}%</div></div>
+                    <div><div class="fd-spec-label">Bearing</div><div class="fd-spec-val">{html.escape(str(brg_val))}</div></div>
+                    <div><div class="fd-spec-label">Temp</div><div class="fd-spec-val">{temp_val:.1f} °C</div></div>
+                    <div><div class="fd-spec-label">Mount</div><div class="fd-spec-val">{'Housing' if mnt_val == 'bearing_housing' else 'Base'}</div></div>
+                    <div><div class="fd-spec-label">2X / 1X</div><div class="fd-spec-val">{diag['order_amps'][2] / o1_amp:.2f}×</div></div>
+                    <div><div class="fd-spec-label">3X / 1X</div><div class="fd-spec-val">{diag['order_amps'][3] / o1_amp:.2f}×</div></div>
+                </div>
+                <div class="fd-stat-row">
+                    <div class="fd-stat-item"><div class="fd-spec-label">RMS</div><div class="fd-stat-val">{diag['rms']:.3f} g</div></div>
+                    <div class="fd-stat-item"><div class="fd-spec-label">Crest</div><div class="fd-stat-val">{diag['crest']:.2f}</div></div>
+                    <div class="fd-stat-item"><div class="fd-spec-label">Kurtosis</div><div class="fd-stat-val">{diag['kurt']:.2f}</div></div>
+                    <div class="fd-stat-item"><div class="fd-spec-label">BP Kurt</div><div class="fd-stat-val">{diag['bp_kurt']:.2f}</div></div>
+                </div>
+                <div class="fd-ref-note">
+                    <b>Sensor:</b> <code>ACCEL-01</code> · BPFO order {float(b_row['bpfo_order']):.2f}× · BPFI order {float(b_row['bpfi_order']):.2f}×
+                </div>
+                """
+            )
+    with col_right:
+        with st.container(border=True):
+            mode_tag = "ENS + W" if use_off else "ENS RAW"
+            render_html(f'<div class="fd-card-head"><span class="fd-card-title">{html.escape(fd_phase3.t("card_diag", lang))}</span><span class="fd-chip">{mode_tag}</span></div>')
+            render_diagnosis_header(pred_label, float(p_ens[pred_idx]))
+            render_html('<div class="fd-mini-head">Class Probability · Bar: Ensemble &nbsp; ◆ LightGBM &nbsp; ○ XGBoost</div>')
+            st.altair_chart(build_prob_chart(p_lgb, p_xgb, p_ens, bundle["classes"], pred_label), width="stretch")
+            render_html('<div class="fd-mini-head">Harmonic Amplitudes (1X–6X)</div>')
+            st.altair_chart(build_harmonic_chart(diag["order_amps"], color), width="stretch")
+            render_html(
+                f"""
+                <div class="fd-freq-list">
+                    <div><div class="fd-spec-label">BPFO</div><div class="fd-spec-val">{diag['bpfo_hz']:.1f} Hz</div></div>
+                    <div><div class="fd-spec-label">BPFI</div><div class="fd-spec-val">{diag['bpfi_hz']:.1f} Hz</div></div>
+                    <div><div class="fd-spec-label">2×BSF</div><div class="fd-spec-val">{diag['bsf2_hz']:.1f} Hz</div></div>
+                </div>
+                """
+            )
+
+    render_diagnostic_summary(meta, diag, pred_label, float(p_ens[pred_idx]))
+
+    with st.container(border=True):
+        render_html(f'<div class="fd-card-head"><span class="fd-card-title">{html.escape(fd_phase3.t("card_health", lang))} &amp; {html.escape(fd_phase3.t("card_priority", lang))}</span><span class="fd-chip">DATASET REQUIRED</span></div>')
+        st.info(
+            "Empirical healthy reference quantiles (`train_machines.csv` / `F_train.pkl`) are not included in the public repository. "
+            "Health Index & Maintenance Priority are withheld in Cloud Upload Mode rather than using fabricated thresholds."
+        )
+
+    render_explain_and_excess(bundle, meta, res["F_row"], res["G_row"], pred_label, src_tag)
+
+    with st.container(border=True):
+        scope = st.session_state.get("ui_cmon_scope") or "Envelope"
+        render_html(f'<div class="fd-card-head"><span class="fd-card-title">{html.escape(fd_phase3.t("card_scope", lang))}</span><span class="fd-chip">{html.escape(str(meta["id"]))} · {rpm_val:.0f} RPM · {html.escape(scope)}</span></div>')
+        sm1, sm2 = st.columns([2.4, 1.0], vertical_alignment="bottom")
+        with sm1:
+            chosen_sc = st.segmented_control("View", ["Waveform", "FFT Spectrum", "Envelope"], default="Envelope", key="ui_cmon_scope", width="stretch")
+            scope = chosen_sc or "Envelope"
+        with sm2:
+            m_hz = st.selectbox("Max Hz", [200, 320, 500, 1024], index=1, key="ui_cmon_hz", disabled=(scope == "Waveform"))
+        if scope == "Waveform":
+            st.altair_chart(build_waveform_chart(diag["t"], diag["sig"], color), width="stretch")
+        elif scope == "FFT Spectrum":
+            st.altair_chart(build_fft_chart(diag["freqs"], diag["fft_amp"], diag["f1"], color, max_hz=int(m_hz)), width="stretch")
+        else:
+            st.altair_chart(build_envelope_chart(diag["freqs"], diag["env_amp"], diag, color, max_hz=min(int(m_hz), 600)), width="stretch")
+
+
 def render_monitor_view(bundle: dict[str, Any], ds: dict[str, Any], presets: dict[str, int]) -> None:
+    if not ds.get("available", True):
+        render_cloud_monitor_view(bundle)
+        return
     lang = cur_lang()
     render_html(f'<div class="fd-lead">{html.escape(fd_phase3.t("mon_lead", lang))}</div>')
 
@@ -2475,6 +2645,11 @@ def render_monitor_view(bundle: dict[str, Any], ds: dict[str, Any], presets: dic
 def _render_asset_comparison_panel(bundle: dict[str, Any], ds: dict[str, Any]) -> None:
     """Interactive two-asset comparison panel inside Fault Injection Lab."""
     lang = cur_lang()
+    if not ds.get("available", True):
+        with st.container(border=True):
+            render_html(f'<div class="fd-card-head"><span class="fd-card-title">{html.escape(fd_phase3.t("lab_asset_cmp", lang))}</span><span class="fd-chip">DATASET REQUIRED</span></div>')
+            st.info("Preset comparisons between competition assets require `data/train_machines.csv` and `data/train_vibration.npy`, which are excluded from the public repository.")
+        return
     train_df = ds["train_df"]
     with st.container(border=True):
         render_html(
@@ -2556,15 +2731,18 @@ def render_lab_view(bundle: dict[str, Any], ds: dict[str, Any], baselines: list[
     lang = cur_lang()
     render_html(f'<div class="fd-lead">{html.escape(fd_phase3.t("lab_lead", lang))}</div>')
 
+    has_ds = bool(ds.get("available", True))
     train_df = ds["train_df"]
     train_vib = ds["train_vib"]
     bearing_list = bundle["bearings"]["bearing_model"].tolist()
+    synth_sig, synth_meta = fd_inference.build_synthetic_demo_signal()
 
     # Source selection strip
     with st.container(border=True):
-        l_src, l_pick, l_off = st.columns([1.15, 2.9, 0.95], vertical_alignment="bottom")
+        l_src, l_pick, l_off = st.columns([1.25, 2.8, 0.95], vertical_alignment="bottom")
+        src_options = ["Healthy asset", "Upload .npy / .csv"] if has_ds else ["Synthetic Demo Baseline", "Upload .npy / .csv"]
         with l_src:
-            src_mode = st.selectbox("Baseline source", ["Healthy asset", "Upload .npy / .csv"], key="ui_lab_src")
+            src_mode = st.selectbox("Baseline source", src_options, key="ui_lab_src")
         custom_sig = None
         if src_mode == "Healthy asset":
             base_labels = [
@@ -2578,6 +2756,11 @@ def render_lab_view(bundle: dict[str, Any], ds: dict[str, Any], baselines: list[
                 st.session_state["lab_base_idx"] = b_idx
             base_meta = train_df.iloc[b_idx].to_dict()
             base_sig = np.asarray(train_vib[b_idx], dtype=np.float32)
+        elif src_mode == "Synthetic Demo Baseline":
+            with l_pick:
+                st.caption("Deterministic synthetic waveform (**NOT** competition data) — adjust sliders below to inject faults.")
+            base_meta = dict(synth_meta)
+            base_sig = synth_sig
         else:
             with l_pick:
                 up = st.file_uploader("Vibration file (1D or N×2048)", type=["npy", "csv"], label_visibility="collapsed", key="ui_lab_up")
@@ -2588,16 +2771,22 @@ def render_lab_view(bundle: dict[str, Any], ds: dict[str, Any], baselines: list[
                 elif arr is not None:
                     custom_sig = arr[0]
                     st.caption(f"Loaded {arr.shape[0]} signal(s) · {arr.shape[1]:,} samples @ {fd_core.FS:,} Hz (using signal #1).")
-            base_meta = train_df.iloc[baselines[0]].to_dict()
-            base_meta["id"] = "UPLOAD-01" if custom_sig is not None else "DEMO-BASE"
-            base_sig = custom_sig if custom_sig is not None else np.asarray(train_vib[baselines[0]], dtype=np.float32)
+            if has_ds:
+                base_meta = train_df.iloc[baselines[0]].to_dict()
+                base_sig = custom_sig if custom_sig is not None else np.asarray(train_vib[baselines[0]], dtype=np.float32)
+            else:
+                base_meta = dict(synth_meta)
+                base_sig = custom_sig if custom_sig is not None else synth_sig
+            base_meta["id"] = "UPLOAD-01" if custom_sig is not None else ("DEMO-BASE" if has_ds else "SYNTH-DEMO-01")
         with l_off:
             use_off = st.toggle("Offsets (W)", value=st.session_state["lab_use_offsets"], key="ui_lab_off")
             st.session_state["lab_use_offsets"] = use_off
 
         if src_mode == "Upload .npy / .csv":
-            tmpl_meta = train_df.iloc[baselines[0]].to_dict()
-            tmpl = build_input_templates(train_vib[baselines[0]], tmpl_meta)
+            tmpl_meta = train_df.iloc[baselines[0]].to_dict() if has_ds else synth_meta
+            tmpl_sig = train_vib[baselines[0]] if has_ds else synth_sig
+            tmpl = build_input_templates(tmpl_sig, tmpl_meta)
+            prefix_nm = "factory_doctor" if has_ds else "factory_doctor_synthetic"
             render_html(
                 '<div class="fd-schema-note">'
                 '<b>Input Templates &amp; Schema:</b> 2,048 samples @ 2,048 Hz (1.0 s) · '
@@ -2609,7 +2798,7 @@ def render_lab_view(bundle: dict[str, Any], ds: dict[str, Any], baselines: list[
             dl1.download_button(
                 "Download Vibration CSV",
                 data=tmpl["vib_csv"],
-                file_name="factory_doctor_vibration_template.csv",
+                file_name=f"{prefix_nm}_vibration_template.csv",
                 mime="text/csv",
                 width="stretch",
                 key="dl_tpl_vib_csv",
@@ -2617,7 +2806,7 @@ def render_lab_view(bundle: dict[str, Any], ds: dict[str, Any], baselines: list[
             dl2.download_button(
                 "Download Vibration NPY",
                 data=tmpl["vib_npy"],
-                file_name="factory_doctor_vibration_template.npy",
+                file_name=f"{prefix_nm}_vibration_template.npy",
                 mime="application/octet-stream",
                 width="stretch",
                 key="dl_tpl_vib_npy",
@@ -2625,7 +2814,7 @@ def render_lab_view(bundle: dict[str, Any], ds: dict[str, Any], baselines: list[
             dl3.download_button(
                 "Download Metadata CSV",
                 data=tmpl["meta_csv"],
-                file_name="factory_doctor_metadata_template.csv",
+                file_name=f"{prefix_nm}_metadata_template.csv",
                 mime="text/csv",
                 width="stretch",
                 key="dl_tpl_meta_csv",
@@ -2958,11 +3147,8 @@ def _run_batch_scan(bundle: dict[str, Any], ds: dict[str, Any], source: str, n_r
     return out
 
 
-def render_batch_view(bundle: dict[str, Any], ds: dict[str, Any]) -> None:
-    lang = cur_lang()
-    render_html(f'<div class="fd-lead">{html.escape(fd_phase3.t("batch_lead", lang))}</div>')
-
-    # Fleet screening panel
+def _render_local_fleet_screener(bundle: dict[str, Any], ds: dict[str, Any], lang: str) -> None:
+    """Full local-dataset Fleet Batch Screener with Health Index, Priority & Open Monitor."""
     with st.container(border=True):
         if st.session_state["batch_df"] is None:
             init_src = st.session_state.get("ui_batch_src") or "Test set"
@@ -3007,7 +3193,6 @@ def render_batch_view(bundle: dict[str, Any], ds: dict[str, Any]) -> None:
                 width="stretch",
             )
 
-        # Compact 5-column class count summary
         cells = []
         tot = max(len(bdf), 1)
         for cls in FAULT_ORDER:
@@ -3021,7 +3206,6 @@ def render_batch_view(bundle: dict[str, Any], ds: dict[str, Any]) -> None:
             )
         render_html(f'<div class="fd-fleet-grid">{"".join(cells)}</div>')
 
-        # Phase 2: Maintenance priority distribution (only for analyzed batch)
         if "Priority" in bdf.columns:
             p_cells = []
             for p_lvl, p_col in (("Low", "#059669"), ("Medium", "#B45309"), ("High", "#B91C1C")):
@@ -3083,6 +3267,64 @@ def render_batch_view(bundle: dict[str, Any], ds: dict[str, Any]) -> None:
                 "RPM": st.column_config.NumberColumn("RPM", format="%d"),
             },
         )
+
+
+def render_batch_view(bundle: dict[str, Any], ds: dict[str, Any]) -> None:
+    lang = cur_lang()
+    render_html(f'<div class="fd-lead">{html.escape(fd_phase3.t("batch_lead", lang))}</div>')
+
+    if not ds.get("available", True):
+        # Cloud Upload Mode: score user-uploaded (N, 2048) batch files with real pipeline
+        with st.container(border=True):
+            render_html(f'<div class="fd-card-head"><span class="fd-card-title">{html.escape(fd_phase3.t("batch_screener", lang))}</span><span class="fd-chip">CLOUD UPLOAD MODE</span></div>')
+            st.caption("Upload a `.npy` `(N, 2048)` or `.csv` batch (max 5 MB). Raw competition datasets are excluded from the public repository.")
+            b_up = st.file_uploader("Upload vibration batch (.npy / .csv)", type=["npy", "csv"], key="ui_cloud_batch_up")
+            bm1, bm2, bm3, bm4 = st.columns(4)
+            bearing_list = bundle["bearings"]["bearing_model"].tolist()
+            b_mt = MACHINE_UI[bm1.selectbox("Assumed machine", list(MACHINE_UI.keys()), key="cb_mt")]
+            b_brg = str(bm2.selectbox("Assumed bearing", bearing_list, key="cb_brg"))
+            b_mnt = MOUNT_UI[bm3.selectbox("Assumed mount", list(MOUNT_UI.keys()), key="cb_mnt")]
+            b_rpm = float(bm4.number_input("Assumed RPM", 600, 3800, 1500, 25, key="cb_rpm"))
+            if b_up is not None:
+                arr, err = parse_uploaded_signals(b_up)
+                if err:
+                    st.error(err)
+                elif arr is not None:
+                    meta_df = pd.DataFrame(
+                        [
+                            {
+                                "id": f"UP-{i + 1:03d}",
+                                "machine_type": b_mt,
+                                "rpm": b_rpm,
+                                "load_pct": 60.0,
+                                "power_kw": 22.0,
+                                "bearing_model": b_brg,
+                                "sensor_mount": b_mnt,
+                                "age_years": 3.0,
+                                "temperature_c": 48.0,
+                            }
+                            for i in range(arr.shape[0])
+                        ]
+                    )
+                    res_b = fd_inference.score_batch_chunked(arr, meta_df, bundle, chunk_size=50, use_offsets=True)
+                    conf = res_b["p_ens"].max(axis=1)
+                    out_df = pd.DataFrame(
+                        {
+                            "Asset ID": meta_df["id"],
+                            "Predicted": [FAULT_SHORT[c] for c in res_b["pred_label"]],
+                            "Confidence %": np.round(conf * 100.0, 1),
+                            "Agree": np.where(res_b["p_lgb"].argmax(axis=1) == res_b["p_xgb"].argmax(axis=1), "LGB=XGB", "Split"),
+                        }
+                    )
+                    st.dataframe(out_df, width="stretch", hide_index=True)
+                    st.download_button(
+                        fd_phase3.t("batch_btn_export", lang),
+                        data=out_df.to_csv(index=False).encode("utf-8"),
+                        file_name="factory_doctor_uploaded_batch.csv",
+                        mime="text/csv",
+                    )
+    else:
+        _render_local_fleet_screener(bundle, ds, lang)
 
     # Model health & validation panel
     cv = bundle["cv_metrics"]
@@ -3379,17 +3621,15 @@ def main() -> None:
 
     bundle = get_bundle()
     ds = get_datasets()
-    if not ds.get("available", True):
-        st.error(
-            "Competition datasets (`data/train_machines.csv`, `data/test_machines.csv`, `data/*.npy`) "
-            "are not present in this environment. See `DEPLOYMENT.md` for dataset setup instructions."
-        )
-        st.stop()
+    has_ds = bool(ds.get("available", True))
     presets, baselines = get_presets_and_baselines()
     init_state(presets, baselines)
 
     cv = bundle["cv_metrics"]
     lang = cur_lang()
+    kpi_train = f"{len(ds['train_df']):,}" if has_ds else "Excluded"
+    kpi_test = f"{len(ds['test_df']):,}" if has_ds else "Upload"
+    demo_badge = "DEMO" if has_ds else "CLOUD UPLOAD"
     render_html(
         f"""
         <div class="fd-header">
@@ -3398,20 +3638,27 @@ def main() -> None:
                 <div>
                     <div class="fd-title-row">
                         <div class="fd-title">Factory Doctor · Vibration HMI</div>
-                        <span class="fd-demo-pill">DEMO</span>
+                        <span class="fd-demo-pill">{demo_badge}</span>
                     </div>
                     <div class="fd-subtitle">{html.escape(fd_phase3.t('subtitle', lang))}</div>
                 </div>
             </div>
             <div class="fd-kpis">
-                <div class="fd-kpi"><div class="fd-kpi-label">Train</div><div class="fd-kpi-val">{len(ds['train_df']):,}</div></div>
-                <div class="fd-kpi"><div class="fd-kpi-label">Test</div><div class="fd-kpi-val">{len(ds['test_df']):,}</div></div>
+                <div class="fd-kpi"><div class="fd-kpi-label">Train</div><div class="fd-kpi-val">{kpi_train}</div></div>
+                <div class="fd-kpi"><div class="fd-kpi-label">Test</div><div class="fd-kpi-val">{kpi_test}</div></div>
                 <div class="fd-kpi"><div class="fd-kpi-label">Sample Rate</div><div class="fd-kpi-val">2,048 Hz</div></div>
                 <div class="fd-kpi"><div class="fd-kpi-label">5-Fold OOF F1</div><div class="fd-kpi-val accent">{cv['ens_off_f1']:.4f}</div></div>
             </div>
         </div>
         """
     )
+    if not has_ds:
+        cloud_msg = (
+            "MODE CLOUD UPLOAD: Dataset kompetisi tidak disertakan di repositori publik. Inferensi 642 fitur nyata berjalan penuh pada file .csv/.npy unggahan Anda atau gelombang demo sintetis (BUKAN data kompetisi)."
+            if lang == "id"
+            else "CLOUD UPLOAD MODE: Competition datasets are excluded from the public repository. Real 642-feature LightGBM + XGBoost inference runs live on your uploaded .csv/.npy files or clearly labeled synthetic demo waveforms (NOT competition data)."
+        )
+        render_html(f'<div class="fd-audio-note">{html.escape(cloud_msg)}</div>')
 
     # Balanced 3-column HMI console navigation + compact EN | ID switcher
     n1, n2, n3, n_lang = st.columns([1.0, 1.0, 1.0, 0.44], vertical_alignment="center")

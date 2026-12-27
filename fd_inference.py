@@ -94,6 +94,49 @@ def verify_model_artifacts(
     }
 
 
+def build_synthetic_demo_signal(
+    machine_type: str = "pump",
+    rpm: float = 1500.0,
+    bearing_model: str = "6205",
+    load_pct: float = 60.0,
+    sensor_mount: str = "bearing_housing",
+    temperature_c: float = 48.0,
+    age_years: float = 3.0,
+    power_kw: float = 22.0,
+    seed: int = 2026,
+) -> tuple[np.ndarray, dict[str, Any]]:
+    """Build a clearly labeled deterministic SYNTHETIC demo waveform (NOT competition data).
+
+    Used ONLY when raw competition datasets are absent (Cloud Upload Mode) so visitors can
+    test live 642-feature inference, fault injection, CAD schematics, and sonification.
+    Never used to calculate or claim validation metrics.
+    """
+    rng = np.random.default_rng(seed)
+    t = np.arange(fd_core.FS, dtype=np.float32) / float(fd_core.FS)
+    f1 = float(rpm) / 60.0
+    load_scale = 0.04 + 0.03 * (float(load_pct) / 100.0)
+    sig = (
+        load_scale * np.sin(2.0 * np.pi * f1 * t)
+        + (0.22 * load_scale) * np.sin(2.0 * np.pi * 2.0 * f1 * t + 0.4)
+        + (0.10 * load_scale) * np.sin(2.0 * np.pi * 3.0 * f1 * t + 0.9)
+        + 0.008 * np.sin(2.0 * np.pi * 50.0 * t + 0.2)
+        + rng.normal(0.0, 0.025, size=fd_core.FS)
+    ).astype(np.float32)
+    meta = {
+        "id": "SYNTH-DEMO-01",
+        "machine_type": str(machine_type),
+        "rpm": float(rpm),
+        "load_pct": float(load_pct),
+        "power_kw": float(power_kw),
+        "bearing_model": str(bearing_model),
+        "sensor_mount": str(sensor_mount),
+        "age_years": float(age_years),
+        "temperature_c": float(temperature_c),
+        "is_synthetic": True,
+    }
+    return sig, meta
+
+
 def bearing_row_for(bundle: dict[str, Any], bearing_model: str) -> dict[str, Any]:
     bdf = bundle["bearings"]
     hit = bdf[bdf["bearing_model"] == str(bearing_model)]

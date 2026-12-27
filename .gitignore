@@ -4,6 +4,8 @@ train_machines.csv
 test_machines.csv
 sample_submission.csv
 submission.csv
+submissions/*.csv
+improvements/submissions/*.csv
 
 # Jupyter, Python & virtual envs
 .ipynb_checkpoints/

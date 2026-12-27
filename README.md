@@ -2,7 +2,7 @@
 
 Interactive predictive-maintenance Streamlit platform (**Industrial Condition Intelligence**) for diagnosing 5 rotating-equipment conditions (`healthy`, `imbalance`, `misalignment`, `bearing_fault`, `looseness`) across 4 factory asset types (`pump`, `fan`, `compressor`, `conveyor_motor`).
 
-> **Demo Environment:** Uses static vibration windows (`2,048` samples @ `2,048 Hz`, `1.0 s`), **not** a live factory SCADA feed. When deployed without the excluded competition datasets, it automatically runs in **Cloud Upload Mode** (supporting user-uploaded `.csv`/`.npy` files and clearly labeled synthetic demo waveforms).
+> **Demo Environment:** Uses static vibration windows (`2,048` samples @ `2,048 Hz`, `1.0 s`), **not** a live factory SCADA feed. Automatically runs in **Full Dataset Mode** when the authorized competition datasets are present locally (or downloaded & SHA-256-verified via `FD_DATA_BASE_URL` + `data_manifest.json`), and falls back gracefully to **Cloud Upload Mode** (user-uploaded `.csv`/`.npy` files and clearly labeled synthetic demo waveforms) otherwise.
 
 ## Model Performance (Verified 5-Fold OOF)
 
@@ -33,15 +33,18 @@ Full **English / Indonesian (`EN | ID`)** bilingual toggle sits directly beside 
 factory_doctor_round1/
 ├── .streamlit/config.toml   # Light industrial HMI theme + maxUploadSize = 5 MB
 ├── .gitattributes           # Enforces LF line endings on models/*.txt & *.json
-├── app.py                   # Streamlit UI (Local Dataset Mode & Cloud Upload Mode)
+├── app.py                   # Streamlit UI (Full Dataset Mode & Cloud Upload Mode)
 ├── fd_core.py               # Authoritative 642-feature extractor, Ridge baselines & fault physics
+├── fd_data_provider.py      # Deterministic dataset provisioning & SHA-256 verification
 ├── fd_inference.py          # Streamlit-free inference, synthetic demo, validator & chunked batch
 ├── fd_phase2.py             # Health Index, Priority, native TreeSHAP, excess & OOF failure analysis
 ├── fd_phase3.py             # 44.1 kHz sonification, signal diff, asset comparison & EN/ID I18N
+├── data_manifest.json       # Versioned manifest (sizes + SHA-256 digests; URLs via FD_DATA_BASE_URL)
 ├── train_bundle.py          # 5-fold CV + full refit exporter into models/
-├── models/                  # Exported LightGBM + XGBoost + Ridge bundle (~17.8 MB)
+├── models/                  # Exported LightGBM + XGBoost + Ridge bundle (~18.6 MB)
 ├── data/bearings.csv        # Bearing geometry (raw .npy/CSVs & submissions gitignored)
-├── tests/                   # test_cloud_mode.py, test_phase2.py, test_phase3.py, test_phase4.py
+├── data/healthy_ref.json    # Compact empirical P50-P99.5 healthy quantiles (5,821 train rows)
+├── tests/                   # test_full_dataset_mode.py, test_cloud_mode.py, test_phase2..4.py
 ├── requirements.txt         # Pinned PyTorch-free dependencies (tested on Python 3.15.2)
 ├── DEPLOYMENT.md            # Streamlit Community Cloud deployment guide
 └── README.md
@@ -57,6 +60,7 @@ cd <path-to-repo>
 Run automated verification suites:
 
 ```powershell
+.\.venv\Scripts\python.exe tests/test_full_dataset_mode.py
 .\.venv\Scripts\python.exe tests/test_cloud_mode.py
 .\.venv\Scripts\python.exe tests/test_phase2.py
 .\.venv\Scripts\python.exe tests/test_phase3.py

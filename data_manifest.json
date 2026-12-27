@@ -1,0 +1,90 @@
+{
+  "schema_version": "1.1",
+  "version": "v5-hack4hack-r1",
+  "base_url_env": "FD_DATA_BASE_URL",
+  "hf_dataset_repo": "kavinhibrizy/factory-doctor-data",
+  "hf_base_url_format": "https://huggingface.co/datasets/kavinhibrizy/factory-doctor-data/resolve/main",
+  "notes": "Contains the 8 non-Git-tracked / optional-download assets. Note: data/bearings.csv (232 B) and models/* are already tracked directly in Git and are NOT duplicated in this manifest. All URLs remain intentionally blank until authorized files are published. Local files always take precedence. Production downloads are HTTPS-only and SHA-256-verified before use or deserialization.",
+  "assets": {
+    "train_vibration": {
+      "relative_path": "data/train_vibration.npy",
+      "remote_path": "data/train_vibration.npy",
+      "size_bytes": 81920128,
+      "sha256": "bc0befaa933abd303f59a7b847ea7cdfb42d35954b07534060edd473dfe90ca7",
+      "group": "raw_dataset",
+      "required_for_full_mode": true,
+      "required_for": "Machine Monitor (Train), Asset Comparison, Fault Injection Lab presets, Batch scanner (Train)",
+      "url": ""
+    },
+    "test_vibration": {
+      "relative_path": "data/test_vibration.npy",
+      "remote_path": "data/test_vibration.npy",
+      "size_bytes": 40960128,
+      "sha256": "742a86016486578f10c34d67b3afc6c94ca459a58a0bc48eec108cc9c1359eca",
+      "group": "raw_dataset",
+      "required_for_full_mode": true,
+      "required_for": "Machine Monitor (Test), Batch scanner (Test)",
+      "url": ""
+    },
+    "train_machines": {
+      "relative_path": "data/train_machines.csv",
+      "remote_path": "data/train_machines.csv",
+      "size_bytes": 1424869,
+      "sha256": "6358d1c2a7c7ee761a343f4a3a041c23023550d003777fe645527dee336cb9c6",
+      "group": "raw_dataset",
+      "required_for_full_mode": true,
+      "required_for": "Machine Monitor (Train), Asset Comparison, Model Failure Analysis metadata",
+      "url": ""
+    },
+    "test_machines": {
+      "relative_path": "data/test_machines.csv",
+      "remote_path": "data/test_machines.csv",
+      "size_bytes": 595726,
+      "sha256": "d646866e728e8f66d6a61bfc580c93be03b638bfb3bfdaadb38c94564e9d58f0",
+      "group": "raw_dataset",
+      "required_for_full_mode": true,
+      "required_for": "Machine Monitor (Test), Batch scanner (Test)",
+      "url": ""
+    },
+    "healthy_ref": {
+      "relative_path": "data/healthy_ref.json",
+      "remote_path": "data/healthy_ref.json",
+      "size_bytes": 1345,
+      "sha256": "4f3de5f3d1d7529b46b768acb6045165377169dce21d4fecfc736d56bf600717",
+      "group": "derived_reference",
+      "required_for_full_mode": false,
+      "required_for": "Machine Health Index & Maintenance Priority (empirical P50-P99.5 from 5,821 healthy train rows)",
+      "url": ""
+    },
+    "oof_cache": {
+      "relative_path": "experiments/cache/oof_v5_predictions.npz",
+      "remote_path": "experiments/cache/oof_v5_predictions.npz",
+      "size_bytes": 1116769,
+      "sha256": "f48feb7f3e9eabeeff19d7653d4ab99e89d5142acbd6bf4b5e9f0aa5925d503c",
+      "group": "derived_oof",
+      "required_for_full_mode": false,
+      "required_for": "Model Failure Analysis (verified 5-fold OOF predictions, exact match to bundle_meta.joblib)",
+      "url": ""
+    },
+    "f_train": {
+      "relative_path": "experiments/cache/F_train.pkl",
+      "remote_path": "experiments/cache/F_train.pkl",
+      "size_bytes": 50732854,
+      "sha256": "d46c45063b8ba4d3892120892e8bcc068f78772bab408e6ed45f1d22f1b82b33",
+      "group": "feature_cache",
+      "required_for_full_mode": false,
+      "required_for": "Optional speed cache for Train presets, live Health Index computation, and Failure Analysis feature-delta medians",
+      "url": ""
+    },
+    "f_test": {
+      "relative_path": "experiments/cache/F_test.pkl",
+      "remote_path": "experiments/cache/F_test.pkl",
+      "size_bytes": 25372854,
+      "sha256": "134d2df0d80dcff87df9d255ff35f1d4b5b6e5b40fe0291067d382b727efabc5",
+      "group": "feature_cache",
+      "required_for_full_mode": false,
+      "required_for": "Optional speed cache for Test batch scanning",
+      "url": ""
+    }
+  }
+}

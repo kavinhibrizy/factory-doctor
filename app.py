@@ -17,6 +17,7 @@ import pandas as pd
 import streamlit as st
 
 import fd_core
+import fd_data_provider
 import fd_inference
 import fd_phase2
 import fd_phase3
@@ -1016,8 +1017,30 @@ def get_bundle() -> dict[str, Any]:
 
 
 @st.cache_resource(show_spinner=False)
+def _resolve_data_base_url() -> str:
+    """Read optional public dataset base URL from env or Streamlit secrets (never hardcoded)."""
+    import os
+    env_url = os.environ.get("FD_DATA_BASE_URL", "").strip()
+    if env_url:
+        return env_url
+    try:
+        secret_url = st.secrets.get("FD_DATA_BASE_URL", "")
+        return str(secret_url).strip() if secret_url else ""
+    except Exception:
+        return ""
+
+
+@st.cache_resource(show_spinner=False)
 def get_datasets() -> dict[str, Any]:
-    """Lazily load competition datasets via mmap when present; gracefully handle fresh clones."""
+    """Lazily load competition datasets via mmap; optionally download verified assets when configured."""
+    base_url = _resolve_data_base_url()
+    provider_report = fd_data_provider.provision_datasets(
+        BASE_DIR,
+        base_url=base_url or None,
+        download_missing=True,
+        verify_existing_hash=False,
+        include_feature_caches=True,
+    )
     req = (
         DATA_DIR / "train_machines.csv",
         DATA_DIR / "test_machines.csv",
@@ -1027,6 +1050,9 @@ def get_datasets() -> dict[str, Any]:
     if not all(p.exists() for p in req):
         return {
             "available": False,
+            "mode": "cloud_upload",
+            "provider_errors": provider_report.get("errors", []),
+            "provider_report": provider_report,
             "train_df": pd.DataFrame(),
             "test_df": pd.DataFrame(),
             "train_vib": None,
@@ -1040,10 +1066,28 @@ def get_datasets() -> dict[str, Any]:
     test_df["bearing_model"] = test_df["bearing_model"].astype(str)
     train_vib = np.load(DATA_DIR / "train_vibration.npy", mmap_mode="r")
     test_vib = np.load(DATA_DIR / "test_vibration.npy", mmap_mode="r")
-    F_tr = pd.read_pickle(CACHE_DIR / "F_train.pkl").astype(np.float32) if (CACHE_DIR / "F_train.pkl").exists() else None
-    F_te = pd.read_pickle(CACHE_DIR / "F_test.pkl").astype(np.float32) if (CACHE_DIR / "F_test.pkl").exists() else None
+    provider_errors = list(provider_report.get("errors", []))
+    F_tr = None
+    f_tr_path = CACHE_DIR / "F_train.pkl"
+    if f_tr_path.exists():
+        ok_ftr, err_ftr = fd_data_provider.verify_manifest_asset_before_load("f_train", f_tr_path)
+        if ok_ftr:
+            F_tr = pd.read_pickle(f_tr_path).astype(np.float32)
+        elif err_ftr:
+            provider_errors.append(f"Skipped F_train.pkl: {err_ftr}")
+    F_te = None
+    f_te_path = CACHE_DIR / "F_test.pkl"
+    if f_te_path.exists():
+        ok_fte, err_fte = fd_data_provider.verify_manifest_asset_before_load("f_test", f_te_path)
+        if ok_fte:
+            F_te = pd.read_pickle(f_te_path).astype(np.float32)
+        elif err_fte:
+            provider_errors.append(f"Skipped F_test.pkl: {err_fte}")
     return {
         "available": True,
+        "mode": "full",
+        "provider_errors": provider_errors,
+        "provider_report": provider_report,
         "train_df": train_df,
         "test_df": test_df,
         "train_vib": train_vib,
@@ -1118,20 +1162,29 @@ def bearing_row_for(bundle: dict[str, Any], bearing_model: str) -> dict[str, Any
 
 @st.cache_resource(show_spinner=False)
 def get_healthy_reference() -> dict[str, Any] | None:
+    """Return empirical healthy-class P50–P99.5 reference quantiles.
+
+    Prefers live computation from `F_train.pkl` + `train_machines.csv`, and
+    falls back to the verified precomputed `data/healthy_ref.json` artifact
+    derived from the exact same 5,821 healthy training windows.
+    """
     bundle = get_bundle()
     ds = get_datasets()
-    if ds["F_train"] is None:
-        return None
-    return fd_phase2.compute_healthy_reference(ds["F_train"], ds["train_df"], bundle["ridges"])
+    if ds["F_train"] is not None and not ds["train_df"].empty:
+        return fd_phase2.compute_healthy_reference(ds["F_train"], ds["train_df"], bundle["ridges"])
+    return fd_data_provider.load_healthy_reference_json(DATA_DIR / "healthy_ref.json")
 
 
 @st.cache_data(show_spinner=False)
 def get_oof_failure_report() -> dict[str, Any] | None:
     if not OOF_CACHE_PATH.exists():
         return None
+    ok, _ = fd_data_provider.validate_oof_schema(OOF_CACHE_PATH)
+    if not ok:
+        return None
     bundle = get_bundle()
     ds = get_datasets()
-    if ds["F_train"] is None:
+    if ds["F_train"] is None or ds["train_df"].empty:
         return None
     with np.load(OOF_CACHE_PATH, allow_pickle=False) as z:
         oof_data = {k: z[k] for k in z.files}
@@ -2339,12 +2392,16 @@ def render_cloud_monitor_view(bundle: dict[str, Any]) -> None:
 
     render_diagnostic_summary(meta, diag, pred_label, float(p_ens[pred_idx]))
 
-    with st.container(border=True):
-        render_html(f'<div class="fd-card-head"><span class="fd-card-title">{html.escape(fd_phase3.t("card_health", lang))} &amp; {html.escape(fd_phase3.t("card_priority", lang))}</span><span class="fd-chip">DATASET REQUIRED</span></div>')
-        st.info(
-            "Empirical healthy reference quantiles (`train_machines.csv` / `F_train.pkl`) are not included in the public repository. "
-            "Health Index & Maintenance Priority are withheld in Cloud Upload Mode rather than using fabricated thresholds."
-        )
+    href_cloud = get_healthy_reference()
+    if href_cloud is not None:
+        render_health_and_priority(bundle, p_ens, res["G_row"], href_cloud)
+    else:
+        with st.container(border=True):
+            render_html(f'<div class="fd-card-head"><span class="fd-card-title">{html.escape(fd_phase3.t("card_health", lang))} &amp; {html.escape(fd_phase3.t("card_priority", lang))}</span><span class="fd-chip">DATASET REQUIRED</span></div>')
+            st.info(
+                "Empirical healthy reference quantiles (`data/healthy_ref.json` or `train_machines.csv` / `F_train.pkl`) are not available. "
+                "Health Index & Maintenance Priority are withheld in Cloud Upload Mode rather than using fabricated thresholds."
+            )
 
     render_explain_and_excess(bundle, meta, res["F_row"], res["G_row"], pred_label, src_tag)
 

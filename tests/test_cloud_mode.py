@@ -65,7 +65,7 @@ def main() -> None:
         (td / "experiments" / "cache").mkdir(parents=True)
 
         # Copy ONLY tracked runtime files
-        for fname in ("app.py", "fd_core.py", "fd_inference.py", "fd_phase2.py", "fd_phase3.py"):
+        for fname in ("app.py", "fd_core.py", "fd_data_provider.py", "fd_inference.py", "fd_phase2.py", "fd_phase3.py", "data_manifest.json"):
             shutil.copy2(REPO / fname, td / fname)
         shutil.copy2(REPO / "data" / "bearings.csv", td / "data" / "bearings.csv")
         for mf in ("lgb_v5.txt", "xgb_v5.json", "bundle_meta.joblib"):
